@@ -56,6 +56,7 @@ const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 300);
 const TARGET = new THREE.Vector3(0, 3.6, 0);
 const HOME = new THREE.Vector3(12.5, 10.8, 28.5);   // turned so all four pillars separate
 const camParam = new URLSearchParams(location.search).get("cam");  // e.g. ?cam=6,6,9 for a close-up
+const DEBUG = new URLSearchParams(location.search).has("debug");
 const camPos = camParam ? new THREE.Vector3(...camParam.split(",").map(Number)) : null;
 camera.position.copy(HOME);
 
@@ -206,7 +207,7 @@ const ground = new THREE.Mesh(new THREE.CircleGeometry(110, 64),
   new THREE.MeshStandardMaterial({ color: "#dccaad", roughness: 1, envMapIntensity: 0.2 }));
 ground.rotation.x = -Math.PI / 2;
 ground.position.y = -3 * STEP - 0.01;
-ground.receiveShadow = true;
+ground.receiveShadow = false;   // long shadows spilling off the platform read as smudges from above
 scene.add(ground);
 const platformShadow = contactShadow(23, 0.3);
 platformShadow.position.y = ground.position.y + 0.004;
@@ -819,7 +820,7 @@ const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(-9, -9);
 const navLinks = [...document.querySelectorAll("#pnav a")];
 const callouts = [...document.querySelectorAll(".callout")];
 const leaders = [...document.querySelectorAll("#leaders g")];
-const callState = callouts.map(() => ({ side: 0, x: 0, y: 0, init: false }));
+const callState = callouts.map(() => ({ side: 0, x: 0, y: 0, init: false, vis: 1 }));
 let calloutsOn = true;
 const caption = document.getElementById("pcap");
 let hovered = null, flying = null, idleTimer, downAt = null;
@@ -839,7 +840,7 @@ function setHover(col) {   // one place that lights a pillar, its nav link and t
   a.addEventListener("click", (e) => { e.preventDefault(); enter(columns[k]); });
 });
 const CALL_W = Math.max(...callouts.map((c) => c.offsetWidth), 120) + 56;  // label + leader room
-function placeCallouts(ex, top, bottom, dt, alpha) {
+function placeCallouts(ex, top, bottom, dt, alpha, dtG = dt) {
   const cx = (ex.x0 + ex.x1) / 2;
   const items = columns.map((col, i) => {
     tmpV.set(0, H + 0.85, 0);
@@ -848,7 +849,11 @@ function placeCallouts(ex, top, bottom, dt, alpha) {
     const ax = (tmpV.x * 0.5 + 0.5) * innerWidth, ay = (-tmpV.y * 0.5 + 0.5) * innerHeight;
     const st = callState[i];
     // pick a side, with hysteresis so labels don't flicker as the temple turns
-    if (!st.init || Math.abs(ax - cx) > 40) st.side = ax < cx ? -1 : 1;
+    if (!st.init || Math.abs(ax - cx) > 40) {
+      const side = ax < cx ? -1 : 1;
+      if (st.init && side !== st.side) { st.side = side; st.jump = true; st.vis = 0; }   // fade, jump, fade in
+      else st.side = side;
+    }
     return { i, ax, ay, st };
   });
   for (const side of [-1, 1]) {   // stack labels on each side so they never touch
@@ -858,32 +863,32 @@ function placeCallouts(ex, top, bottom, dt, alpha) {
     const over = prev - 62 - (bottom - 40);
     if (over > 0) group.forEach((it) => (it.ty -= over));
   }
-  const k = 1 - Math.exp(-dt * 16);   // quick, frame-rate independent easing
+  const k = 1 - Math.exp(-dtG * 16);   // quick, frame-rate independent easing
   items.forEach(({ ax, st, ty }) => {
     const tx = st.side < 0 ? ex.x0 - 28 : ex.x1 + 28;   // just outside the temple's silhouette
-    if (!st.init) { st.x = tx; st.y = ty; st.init = true; }
+    if (!st.init || st.jump) { st.x = tx; st.y = ty; st.init = true; st.jump = false; }   // never slide across the temple
     st.x += (tx - st.x) * k; st.y += (ty - st.y) * k;
+    st.vis = Math.min(1, st.vis + dtG * 3);
   });
-  for (const side of [-1, 1]) {   // even while gliding, two labels on one side never touch
+  for (const side of [-1, 1]) {   // labels on one side never touch, and never leave the clear band
     const g = items.filter((it) => it.st.side === side).sort((a, b) => a.st.y - b.st.y);
-    for (let j = 1; j < g.length; j++) {
-      const gap = g[j].st.y - g[j - 1].st.y;
-      if (gap < 58) { const push = (58 - gap) / 2; g[j - 1].st.y -= push; g[j].st.y += push; }
-    }
+    const lo = top + 14, hi = bottom - 34, GAP = 58;
+    for (let j = 0; j < g.length; j++) g[j].st.y = Math.max(g[j].st.y, j ? g[j - 1].st.y + GAP : lo);
+    for (let j = g.length - 1; j >= 0; j--) g[j].st.y = Math.min(g[j].st.y, j < g.length - 1 ? g[j + 1].st.y - GAP : hi);
   }
   items.forEach(({ i, ax, ay, st }) => {
     const c = callouts[i];
     c.style.transform = `translate(${st.x}px, ${st.y}px) translate(${st.side < 0 ? "-100%" : "0"}, -50%)`;
     c.style.textAlign = st.side < 0 ? "right" : "left";
-    c.style.opacity = alpha;
-    c.style.pointerEvents = alpha > 0.5 ? "auto" : "none";
+    c.style.opacity = alpha * st.vis;
+    c.style.pointerEvents = alpha * st.vis > 0.5 ? "auto" : "none";
     const g = leaders[i], line = g.children[0], dot = g.children[1], ring = g.children[2];
     const lx = st.x + st.side * -10;   // line starts a little inside the label's edge gap
     const kx = st.side < 0 ? Math.min(lx + 26, ax) : Math.max(lx - 26, ax);
     line.setAttribute("d", `M${lx},${st.y} L${kx},${st.y} L${ax},${ay}`);
     dot.setAttribute("cx", ax); dot.setAttribute("cy", ay);
     ring.setAttribute("cx", ax); ring.setAttribute("cy", ay);
-    g.style.opacity = alpha;
+    g.style.opacity = alpha * st.vis;
   });
 }
 const pickables = [...columns.map((c) => c.userData.proxy), orbProxy];
@@ -919,8 +924,10 @@ addEventListener("pointerup", (e) => {
   else if (col) enter(col);
 });
 controls.addEventListener("start", () => { intro = false; controls.autoRotate = false; clearTimeout(idleTimer); });
+let zoomingUntil = 0;   // the visitor is scrolling/pinching: don't fight their zoom
+canvas.addEventListener("wheel", () => { zoomingUntil = performance.now() + 350; }, { passive: true });
 controls.addEventListener("end", () => {
-  userZoomed = Math.abs(camera.position.distanceTo(TARGET) - fitDist) / fitDist > 0.06;
+  noteZoom();   // pinch on a touch screen
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => (controls.autoRotate = !reduce), 5000);
 });
@@ -1036,16 +1043,24 @@ function extents() {   // on-screen box of the temple from the current camera
   }
   return { x0, x1, y0, y1 };
 }
-const viewDir = HOME.clone().sub(TARGET).normalize();
+let viewDir = HOME.clone().sub(TARGET).normalize();
 let fitDist = HOME.distanceTo(TARGET);
 const view = { off: 0, offTo: 0 };
-let userZoomed = false;
+let zoomFactor = 1;      // 1 = framed to fit; above 1 = the visitor zoomed out (up to 1.6)
+let lastFitPolar = -1;
+let floorDist = 0;       // the closest the camera may come: glides toward the fit so nothing ever jumps
+function noteZoom() {    // remember how far out the visitor chose, relative to the fit (never closer than it)
+  zoomFactor = Math.min(1.6, Math.max(1, camera.position.distanceTo(TARGET) / fitDist));
+  if (zoomFactor < 1.04) zoomFactor = 1;
+}
 function fitCamera(animate = false) {
+  // fit for the angle the visitor is looking from (looking down needs more room than looking across)
+  if (!intro && camera.position.distanceTo(TARGET) > 0.1) viewDir = camera.position.clone().sub(TARGET).normalize();
   calloutsOn = innerWidth >= 860;
   document.body.classList.toggle("callouts", calloutsOn);
   const [top, bottom] = band(true), want = Math.max(80, bottom - top);
   const W = innerWidth - 40 - (calloutsOn ? 2 * CALL_W : 0);
-  const keep = camera.position.clone();
+  const keep = camera.position.clone(), keepQ = camera.quaternion.clone();
   camera.clearViewOffset();
   let lo = 8, hi = 160;
   for (let it = 0; it < 30; it++) {   // smallest distance where the whole temple fits the band
@@ -1064,10 +1079,15 @@ function fitCamera(animate = false) {
   if (!animate) view.off = view.offTo;
   camera.setViewOffset(innerWidth, innerHeight, 0, view.off, innerWidth, innerHeight);
   camera.position.copy(keep);
-  HOME.copy(TARGET).addScaledVector(viewDir, fitDist);
-  controls.minDistance = fitDist * 0.35;
+  camera.quaternion.copy(keepQ);
+  camera.updateMatrixWorld();
+  if (intro || !lastFitPolarSet()) HOME.copy(TARGET).addScaledVector(viewDir, fitDist);
+  // The fit is the closest view where the temple, the title and all four names share the screen
+  // without touching, so zooming goes from there outward and the words never have to hide.
+  if (!animate || !floorDist) floorDist = fitDist;
   controls.maxDistance = fitDist * 1.6;
 }
+function lastFitPolarSet() { return lastFitPolar >= 0; }
 addEventListener("resize", resize);
 
 const ease = (x) => 1 - Math.pow(1 - x, 3);
@@ -1075,14 +1095,14 @@ const clamp01 = (x) => Math.min(1, Math.max(0, x));
 const clock = new THREE.Clock();
 const start = performance.now();
 const tmpV = new THREE.Vector3();
+let intro = !reduce && !camParam;   // declared before the first fit, which reads it
 resize();
 const introFrom = camPos || TARGET.clone().addScaledVector(viewDir, fitDist * (reduce ? 1 : 1.45));
 camera.position.copy(introFrom);
-let intro = !reduce && !camParam;
 let wordsVisible = 1;
 const curtainStart = performance.now();
 function frame() {
-  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  const rawDt = clock.getDelta(), dt = Math.min(rawDt, 0.05), dtG = Math.min(rawDt, 0.25), t = clock.elapsedTime;
   const since = (performance.now() - start) / 1000;
 
   columns.forEach((col, i) => {
@@ -1147,10 +1167,8 @@ function frame() {
     ep.needsUpdate = true;
   }
   const ex = extents(), [bTop, bBottom] = band();
-  const gliding = !userZoomed && (Math.abs(view.off - view.offTo) > 2 ||
-    Math.abs(camera.position.distanceTo(TARGET) - fitDist) > 0.15);   // our own reframing, not the visitor's
-  const clear = gliding || ex.y0 >= bTop - 4 && ex.y1 <= bBottom + 4 &&
-    (!calloutsOn || (ex.x0 > CALL_W - 20 && ex.x1 < innerWidth - CALL_W + 20));
+  // The camera never comes closer than the fit, at any angle or zoom, so the words always stay.
+  const clear = !flying;
   wordsVisible += ((clear ? 1 : 0) - wordsVisible) * Math.min(1, dt * 6);
   fades.forEach((el, k) => {
     const f = ease(clamp01((since - 1.0 - k * 0.35) / 1.4));
@@ -1160,7 +1178,7 @@ function frame() {
     el.style.pointerEvents = w < 0.3 ? "none" : "";
   });
   if (calloutsOn) {
-    placeCallouts(ex, bTop, bBottom, dt, wordsVisible * ease(clamp01((since - 2.2) / 1.2)) * (flying ? 0 : 1));
+    placeCallouts(ex, bTop, bBottom, dt, wordsVisible * ease(clamp01((since - 2.2) / 1.2)) * (flying ? 0 : 1), dtG);
   } else {
     callouts.forEach((c) => (c.style.opacity = 0)); leaders.forEach((g) => (g.style.opacity = 0));
   }
@@ -1212,14 +1230,28 @@ function frame() {
 
   // glide the framing when the Oracle's card comes and goes
   if (Math.abs(view.off - view.offTo) > 0.3) {
-    view.off += (view.offTo - view.off) * (1 - Math.exp(-dt * 4));
+    view.off += (view.offTo - view.off) * (1 - Math.exp(-dtG * 6));   // time-based: smooth even if frames drop
     camera.setViewOffset(innerWidth, innerHeight, 0, view.off, innerWidth, innerHeight);
   }
-  if (!intro && !flying && !userZoomed) {
-    const d = camera.position.distanceTo(TARGET);
-    if (Math.abs(d - fitDist) > 0.02) {
-      tmpV.copy(camera.position).sub(TARGET).setLength(d + (fitDist - d) * (1 - Math.exp(-dt * 4)));
-      camera.position.copy(TARGET).add(tmpV);
+  floorDist += (fitDist - floorDist) * (1 - Math.exp(-dtG * 6));
+  controls.minDistance = intro ? 0 : floorDist;
+  if (!intro && !flying) {
+    const polar = controls.getPolarAngle();
+    if (Math.abs(polar - lastFitPolar) > 0.008) {   // the visitor tilted: re-fit for the new angle
+      const first = lastFitPolar < 0;
+      lastFitPolar = polar;
+      fitCamera(!first);
+      if (first) {   // on load, start exactly framed rather than gliding into place
+        tmpV.copy(camera.position).sub(TARGET).setLength(fitDist * zoomFactor);
+        camera.position.copy(TARGET).add(tmpV);
+      }
+    }
+    if (performance.now() > zoomingUntil) {
+      const d = camera.position.distanceTo(TARGET), want = fitDist * zoomFactor;
+      if (Math.abs(d - want) > 0.02) {
+        tmpV.copy(camera.position).sub(TARGET).setLength(d + (want - d) * (1 - Math.exp(-dtG * 6)));
+        camera.position.copy(TARGET).add(tmpV);
+      }
     }
   }
   // cinematic arrival: glide in from afar unless the visitor takes over
@@ -1237,8 +1269,10 @@ function frame() {
     if (k >= 1 && !flying.gone) { flying.gone = true; location.href = flying.href; }
   } else {
     controls.update();
+    if (!intro && performance.now() < zoomingUntil + 50) noteZoom();   // scroll / trackpad zoom
   }
   composer.render();
+  if (DEBUG) document.title = `frames=${(window.__f = (window.__f || 0) + 1)} d=${camera.position.distanceTo(TARGET).toFixed(2)} fit=${fitDist.toFixed(2)} z=${zoomFactor.toFixed(2)} polar=${controls.getPolarAngle().toFixed(3)} last=${lastFitPolar.toFixed(3)} intro=${intro} off=${view.off.toFixed(0)}/${view.offTo.toFixed(0)}`;
   requestAnimationFrame(frame);
 }
 document.body.classList.add("ready");   // lifts the opening curtain
