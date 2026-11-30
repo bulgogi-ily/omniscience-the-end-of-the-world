@@ -770,6 +770,8 @@ def api_oracle():
     for attempt in range(16):
         i = random.randrange(4)
         paths = random_in_pillar(i, 1) if pdb is not None else []
+        if paths and paths[0].startswith(("List_of", "Lists_of")):
+            continue
         if not paths:
             with zim_lock:
                 e = resolve(zim.get_random_entry())

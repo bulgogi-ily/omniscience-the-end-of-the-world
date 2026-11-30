@@ -13,14 +13,17 @@ The home screen is an interactive 3D temple of knowledge: four carved marble pil
 part of Wikipedia, around a gold armillary sphere. Drag to walk around, scroll to come closer,
 choose a pillar to enter.
 
-| Pillar | What lives there |
-| --- | --- |
-| **Science** | nature, life, mathematics, medicine, technology, space |
-| **History** | the past, politics, war, religion, philosophy, law, society |
-| **Culture** | art, music, film, literature, sport, games, food |
-| **Geography** | countries, cities, landscapes, landmarks, transport |
+| Pillar | What lives there | Articles* |
+| --- | --- | ---: |
+| **Science** | nature, life, mathematics, medicine, technology, space | 905,199 |
+| **History** | the past, politics, war, religion, philosophy, law, society | 2,617,149 |
+| **Culture** | art, music, film, literature, sport, games, food | 2,280,707 |
+| **Geography** | countries, cities, landscapes, landmarks, transport | 1,427,339 |
 
 Every article sits in exactly one pillar (see *How the pillars are made* below).
+\*From the 25 August 2026 archive: 7,230,394 articles in total, not counting redirects or category pages.
+The fast classifier agrees with the 7B model's labels about 81% of the time on articles it hasn't seen,
+so roughly one article in five sits in a debatable pillar.
 
 ## Features
 

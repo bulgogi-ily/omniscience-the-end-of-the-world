@@ -830,7 +830,7 @@ function setHover(col) {   // one place that lights a pillar, its nav link and t
   navLinks.forEach((a, k) => a.classList.toggle("on", !!col && col.userData.i === k));
   callouts.forEach((c, k) => c.classList.toggle("on", !!col && col.userData.i === k));
   leaders.forEach((g, k) => g.classList.toggle("on", !!col && col.userData.i === k));
-  caption.textContent = col ? pillars[col.userData.i].blurb : "";
+  if (!document.body.classList.contains("oracle-on")) caption.textContent = col ? pillars[col.userData.i].blurb : "";
 }
 [...navLinks, ...callouts].forEach((a) => {
   const k = +a.dataset.i;
