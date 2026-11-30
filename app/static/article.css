@@ -1,0 +1,38 @@
+/* Re-skin Wikipedia article pages: beige + Times New Roman */
+html, body, .mw-page-container, .mw-body, .vector-body, .mw-content-container {
+  background: #f4ecdc !important; color: #2a241c !important;
+}
+body, body * { font-family: "Times New Roman", Times, serif !important; }
+.mw-page-container { border: 0 !important; }
+.mw-body a, .mw-body a:visited { color: #7a4e24; }
+.mw-body a.new { color: #a0522d; }
+h1, h2, h3, h4 { color: #2a241c !important; border-color: #e0d4bc !important; }
+.mw-body p { font-size: 18px; line-height: 1.6; }
+.infobox, table.wikitable, .navbox, .thumbinner, figure, .sidebar, .ambox, .metadata {
+  background: #fbf6ea !important; border-color: #e0d4bc !important; color: #2a241c !important;
+}
+table.wikitable > * > tr > th, .infobox th, .navbox th, .navbox-title, .navbox-group, .navbox-abovebelow {
+  background: #efe3cc !important; color: #2a241c !important;
+}
+.navbox-list, .navbox-even, .navbox-odd { background: transparent !important; }
+#ow-bar, #ow-bar * { box-sizing: border-box; font-family: "Times New Roman", Times, serif !important; }
+#ow-bar {
+  position: sticky; top: 0; z-index: 100; display: flex; align-items: center; gap: 18px; padding: 10px 28px;
+  background: rgba(244, 236, 220, .88); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(214, 198, 166, .6);
+}
+#ow-bar .ow-back { font-size: 28px; line-height: 1; color: #a39580 !important; text-decoration: none; width: 30px; height: 30px;
+  display: grid; place-items: center; border-radius: 50%; transition: background .2s, color .2s; }
+#ow-bar .ow-back:hover { background: #efe4cf; color: #7a4e24 !important; }
+#ow-bar .ow-logo { font-size: 21px; letter-spacing: .06em; color: #2a241c !important; text-decoration: none; white-space: nowrap; }
+#ow-bar form { position: relative; flex: 1; max-width: 520px; margin: 0; }
+#ow-bar form svg { position: absolute; left: 14px; top: 50%; width: 15px; height: 15px; transform: translateY(-50%);
+  fill: none; stroke: #7b6f5e; stroke-width: 1.4; stroke-linecap: round; pointer-events: none; }
+#ow-bar input { width: 100%; font-size: 16px; padding: 8px 18px 8px 38px; border: 1px solid #d6c6a6; border-radius: 999px;
+  background: rgba(251, 247, 238, .95); color: #2a241c; outline: none; transition: border-color .2s, box-shadow .2s; }
+#ow-bar input:focus { border-color: #b08a55; box-shadow: 0 0 0 4px rgba(176, 138, 85, .14); }
+#ow-bar input::placeholder { color: #a39580; font-style: italic; }
+#ow-bar .ow-rand { color: #6f5a3e !important; font-size: 12px; letter-spacing: .22em; text-transform: uppercase; text-decoration: none; }
+#ow-bar .ow-rand:hover { color: #7a4e24 !important; }
+@media (max-width: 600px) { #ow-bar { padding: 10px 14px; gap: 10px; } #ow-bar .ow-rand { display: none; } }
+::selection { background: rgba(176, 138, 85, .28); }

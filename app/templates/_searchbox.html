@@ -1,0 +1,8 @@
+<form class="search" action="/search" role="search">
+  {% if only %}<input type="hidden" name="pillar" value="{{ only.slug }}">{% endif %}
+  <svg class="glass" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.75"/><path d="M13 13l4.25 4.25"/></svg>
+  <input name="q" value="{{ q or '' }}" placeholder="{{ placeholder or (('Search ' ~ count ~ ' articles') if count else 'Search all of Wikipedia') }}"
+         autocomplete="off" spellcheck="false" aria-label="Search Wikipedia">
+  <kbd class="key" aria-hidden="true">⌘K</kbd>
+  <ul class="suggest" role="listbox"></ul>
+</form>

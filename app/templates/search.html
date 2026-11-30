@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ q }} · Omniscience</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  {% if sample %}<div class="banner">Showing a 100-article sample while the full Wikipedia finishes downloading{% if dl %} ({{ dl.pct }}%, about {{ dl.eta }} left){% endif %}.</div>{% endif %}
+  <header class="top">
+    <a href="javascript:history.back()" class="back" title="Back" aria-label="Back">&#8249;</a>
+    <a href="/" class="logo">Omniscience</a>
+    {% set placeholder = ("Search within " ~ only.name) if only else "Search Wikipedia" %}
+    {% include "_searchbox.html" %}
+  </header>
+  <main class="results">
+    <p class="meta">{% if only %}In <a href="/pillar/{{ only.slug }}">{{ only.name }}</a> · {% endif %}About {{ "{:,}".format(total) }} results · {{ "%.2f"|format(took) }} seconds{% if only %} · <a href="/search?q={{ quote(q) }}">search all four pillars</a>{% endif %}</p>
+
+    {% if page == 1 and results %}
+    <section class="overview loading" id="ov" aria-live="polite">
+      <h2><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0l1.6 5.2L15 8l-5.4 1.8L8 16l-1.6-6.2L1 8l5.4-2.8z"/></svg>AI Overview<span class="status"></span></h2>
+      <div class="text"><div class="shimmer"><span style="width:96%"></span><span style="width:89%"></span><span style="width:64%"></span></div></div>
+      <div class="sources"></div>
+    </section>
+    {% endif %}
+
+    {% for r in results %}
+    <article class="result" style="animation-delay: {{ loop.index0 * 25 }}ms">
+      <div class="url">{% if r.pillar %}<a class="pill" href="/pillar/{{ r.pillar.slug }}" style="--c: {{ r.pillar.color }}">{{ r.pillar.name }}</a>{% endif %}<span>wikipedia › {{ r.path|replace('_', ' ') }}</span></div>
+      <h3><a href="/wiki/{{ quote(r.path) }}{% if r.anchor %}#{{ quote(r.anchor) }}{% endif %}">{{ r.title }}</a></h3>
+      {% if r.snippet %}<p>{{ r.snippet }}</p>{% endif %}
+    </article>
+    {% else %}
+    <p class="none">Nothing in the archive matches <b>{{ q }}</b>. Try fewer or different words.</p>
+    {% endfor %}
+
+    <nav class="pager">
+      {% if page > 1 %}<a href="/search?q={{ quote(q) }}{% if only %}&pillar={{ only.slug }}{% endif %}&p={{ page - 1 }}">‹ Previous</a>{% endif %}
+      {% if total > page * 10 %}<a href="/search?q={{ quote(q) }}{% if only %}&pillar={{ only.slug }}{% endif %}&p={{ page + 1 }}">Next ›</a>{% endif %}
+    </nav>
+  </main>
+  <script src="/static/search.js"></script>
+  {% if page == 1 and results %}
+  <script>
+  (() => {
+    const box = document.querySelector("#ov"), text = box.querySelector(".text"),
+          srcBox = box.querySelector(".sources"), status = box.querySelector(".status");
+    const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    let sources = [], raw = "", finished = false;
+
+    function show(cursor) {
+      let h = esc(raw).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+      h = h.replace(/\[(\d+)\]/g, (m, n) => {
+        const s = sources[n - 1];
+        return s ? `<sup><a href="/wiki/${encodeURIComponent(s.path)}" title="${esc(s.title)}">${n}</a></sup>` : "";
+      });
+      text.innerHTML = h + (cursor ? '<span class="cursor"></span>' : "");
+    }
+    function end(note) {
+      if (finished) return;
+      finished = true;
+      es.close();
+      clearTimeout(guard);
+      box.classList.remove("loading");
+      status.textContent = "";
+      if (raw) show(false);
+      if (note) text.insertAdjacentHTML("afterend", `<p class="note">${esc(note)}</p>`);
+    }
+    function fail(msg) {
+      end();
+      text.innerHTML = `<span class="err">${esc(msg)}</span>`;
+    }
+
+    const es = new EventSource("/api/overview?q=" + encodeURIComponent({{ q|tojson }}));
+    // the server always finishes within 30 s; this is a second, independent safety net
+    const guard = setTimeout(() => raw ? end() : fail("The overview is taking too long. The results below are ready."), 36000);
+    es.onmessage = (e) => {
+      const d = JSON.parse(e.data);
+      if (d.status) status.textContent = d.status;
+      if (d.sources) {
+        sources = d.sources;
+        srcBox.innerHTML = sources.map((s, i) =>
+          `<a href="/wiki/${encodeURIComponent(s.path)}"><span>${i + 1}</span>${esc(s.title)}</a>`).join("");
+      }
+      if (d.token) { status.textContent = ""; raw += d.token; show(true); }
+      if (d.replace) { status.textContent = ""; raw = d.replace; show(true); }
+      if (d.done) end(d.note);
+      if (d.error) fail(d.error);
+    };
+    es.onerror = () => { raw ? end() : fail("The overview couldn't load. The results below are ready."); };
+    addEventListener("pagehide", () => es.close());   // leaving the page cancels the AI immediately
+  })();
+  </script>
+  {% endif %}
+</body>
+</html>

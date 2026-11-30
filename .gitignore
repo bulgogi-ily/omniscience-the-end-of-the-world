@@ -1,0 +1,27 @@
+# Big downloaded data: never commit
+data/
+test/
+models/
+tools/models/
+tools/kiwix/
+tools/kiwix-dl/
+*.zim
+*.zim.*
+*.gguf
+*.sqlite
+
+# Build output and vendored native binaries (rebuilt by build/rebuild.sh)
+build/dist/
+build/bwork/
+build/llama/
+build/icon.iconset/
+build/icon_preview.png
+build/*.log
+build/*.sb
+
+# Python / local
+venv/
+__pycache__/
+*.pyc
+*.log
+.DS_Store

@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Omniscience</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <style>
+    html, body { height: 100%; overflow: hidden; background: #efe3cf; }
+    #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: grab;
+             -webkit-tap-highlight-color: transparent; }
+    #scene.drag { cursor: grabbing; }
+    #scene.point { cursor: pointer; }
+    .fade { opacity: 0; }
+    .nogl .fade { opacity: 1; }
+
+    /* opening curtain: the name, then the temple */
+    #curtain { position: fixed; inset: 0; z-index: 20; background: radial-gradient(ellipse at 50% 45%, #f7eedf, #ecdfc9 70%);
+               display: flex; flex-direction: column; align-items: center; justify-content: center;
+               }
+    #curtain .word { font-size: clamp(34px, 5vw, 64px); letter-spacing: .14em; margin-right: -.14em; color: #2a241c;
+                     animation: curtainIn 1.6s cubic-bezier(.2, .7, .2, 1) both; }
+    #curtain .bar { width: 120px; height: 1px; margin-top: 22px; background: rgba(176, 138, 85, .25); overflow: hidden; }
+    #curtain .bar::after { content: ""; display: block; height: 100%; width: 40%; background: #b08a55;
+                           animation: sweep 1.3s ease-in-out infinite; }
+    @keyframes curtainIn { from { opacity: 0; letter-spacing: .3em; } }
+    @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+
+    .masthead { position: fixed; left: 0; right: 0; top: 4.5vh; z-index: 5; text-align: center;
+                pointer-events: none; padding: 0 16px; }
+    .banner ~ .masthead { top: calc(4.5vh + var(--bh, 32px)); }
+    .masthead h1 { font-weight: normal; margin: 0; font-size: clamp(38px, min(6.2vw, 8.2vh), 90px);
+                   letter-spacing: .07em; margin-right: -.07em; line-height: 1; color: #2a241c;
+                   font-feature-settings: "liga", "kern";
+                   text-shadow: 0 1px 0 rgba(255, 255, 255, .55), 0 20px 44px rgba(120, 85, 40, .16); }
+    .masthead .rule { display: flex; align-items: center; justify-content: center; gap: 12px;
+                      margin: min(16px, 1.7vh) auto min(12px, 1.3vh); }
+    .masthead .rule i { display: block; width: 46px; height: 1px; background: linear-gradient(90deg, transparent, #b08a55); }
+    .masthead .rule i:last-child { transform: scaleX(-1); }
+    .masthead .rule b { width: 5px; height: 5px; transform: rotate(45deg); border: 1px solid #b08a55; }
+    .masthead p { margin: 0; color: #7b6f5e; font-size: clamp(10px, .95vw, 13px); letter-spacing: .46em;
+                  margin-right: -.46em; text-transform: uppercase; }
+
+    /* names beside the temple, joined to their pillar by a gold leader line */
+    #leaders { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 4; pointer-events: none; overflow: visible; }
+    #leaders path { fill: none; stroke: #b08a55; stroke-width: 1; stroke-opacity: .55; transition: stroke-opacity .25s; }
+    #leaders circle.dot { fill: #b08a55; }
+    #leaders circle.ring { fill: none; stroke: #b08a55; stroke-opacity: 0; transition: stroke-opacity .25s, r .25s; }
+    #leaders g.on path { stroke-opacity: 1; }
+    #leaders g.on circle.ring { stroke-opacity: .7; r: 7; }
+    .callout { position: fixed; left: 0; top: 0; z-index: 5; white-space: nowrap; cursor: pointer; opacity: 0;
+               padding: 6px 2px; will-change: transform, opacity; color: #2a241c; user-select: none; }
+    .callout:hover { text-decoration: none; }
+    .callout b { display: block; font-weight: normal; font-size: 13px; letter-spacing: .4em; margin-right: -.4em;
+                 text-transform: uppercase; transition: color .2s; }
+    .callout i { display: block; margin-top: 5px; font-size: 12px; color: #8c7f6c; font-variant-numeric: oldstyle-nums; }
+    .callout.on b, .callout:hover b { color: #7a4e24; }
+    body:not(.callouts) .callout, body:not(.callouts) #leaders { display: none; }
+
+    /* fallback row of pillar names, used when the window is too narrow for callouts */
+    .pillars { position: fixed; left: 0; right: 0; bottom: calc(4.5vh + 76px); z-index: 5; text-align: center; padding: 0 16px; }
+    .pillars a { display: inline-block; margin: 0 clamp(10px, 2.2vw, 30px); color: #2a241c; font-size: 13px;
+                 letter-spacing: .38em; text-transform: uppercase; transition: color .2s; }
+    .pillars a small { display: block; margin-top: 4px; font-size: 12px; letter-spacing: 0; text-transform: none;
+                       font-style: italic; color: #8c7f6c; font-variant-numeric: oldstyle-nums; }
+    .pillars a:hover, .pillars a.on { color: #7a4e24; text-decoration: none; }
+    .callouts .pillars a { display: none; }
+    .pillars p { margin: 10px 0 0; min-height: 1.3em; color: #6f6352; font-size: 15px; font-style: italic; transition: opacity .3s; }
+
+    .oracle-on .pillars p { opacity: 0; }
+
+    /* the Oracle's answer: a card that rises in the clear space above the search */
+    #oracle { position: fixed; left: 50%; bottom: calc(4.5vh + 80px); z-index: 7; width: min(620px, calc(100vw - 32px));
+              transform: translate(-50%, 12px); opacity: 0; pointer-events: none;
+              background: linear-gradient(180deg, rgba(255, 252, 245, .96), rgba(251, 246, 234, .94));
+              -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+              border: 1px solid rgba(214, 198, 166, .8); border-radius: 18px; padding: 16px 22px 14px 22px;
+              box-shadow: 0 2px 6px rgba(80, 55, 20, .06), 0 18px 44px rgba(80, 55, 20, .16);
+              display: grid; grid-template-columns: auto 1fr; column-gap: 18px; align-items: center; }
+    #oracle::before { content: ""; position: absolute; left: 18px; right: 18px; top: 0; height: 1px;
+                      background: linear-gradient(90deg, transparent, #c9a25e, transparent); }
+    #oracle .year { grid-row: span 3; font-size: 40px; line-height: 1; color: #7a4e24; font-variant-numeric: oldstyle-nums;
+                    letter-spacing: .02em; padding-right: 18px; border-right: 1px solid rgba(214, 198, 166, .8); }
+    #oracle .year:empty { display: none; }
+    #oracle .kick { grid-column: 2; font-size: 11px; letter-spacing: .32em; text-transform: uppercase; color: #8c7f6c; }
+    #oracle .kick::before { content: "✦"; color: #b08a55; margin-right: 8px; letter-spacing: 0; }
+    #oracle .body { grid-column: 2; margin: 6px 0 8px; font-size: 16.5px; line-height: 1.45; color: #2a241c;
+                    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    #oracle .body b { font-weight: normal; color: #7a4e24; }
+    #oracle .acts { grid-column: 2; display: flex; gap: 18px; font-size: 12px; letter-spacing: .2em; text-transform: uppercase; }
+    #oracle .acts a { color: #7a4e24; cursor: pointer; }
+    #oracle .x { position: absolute; top: 9px; right: 12px; width: 22px; height: 22px; border-radius: 50%; display: grid;
+                 place-items: center; color: #a39580; cursor: pointer; font-size: 15px; }
+    #oracle .x:hover { background: #efe4cf; color: #7a4e24; }
+    .oracle-on #oracle { opacity: 1; transform: translate(-50%, 0); pointer-events: auto;
+                         transition: opacity .45s cubic-bezier(.2, .7, .2, 1), transform .45s cubic-bezier(.2, .7, .2, 1); }
+
+    .hud { position: fixed; left: 0; right: 0; bottom: 4.5vh; display: flex; flex-direction: column;
+           align-items: center; padding: 0 16px; pointer-events: none; z-index: 6; }
+    .hud .search { max-width: 580px; pointer-events: auto; }
+    .hud .search .suggest { top: auto; bottom: calc(100% + 8px); }
+
+    .corner { position: fixed; top: 18px; right: 24px; z-index: 6; display: flex; gap: 22px; }
+    .corner a { font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: #6f5a3e; }
+    .banner ~ .corner { top: calc(var(--bh, 32px) + 16px); }
+    .hint { position: fixed; top: 20px; left: 24px; z-index: 6; color: #8c7f6c; font-size: 13px; font-style: italic;
+            letter-spacing: .03em; pointer-events: none; }
+    .banner ~ .hint { top: calc(var(--bh, 32px) + 18px); }
+    #fallback { display: none; position: fixed; inset: 0; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; }
+    #fallback a { border: 1px solid var(--line); background: var(--paper); border-radius: 12px; padding: 18px 22px; font-size: 20px; }
+    .nogl #fallback { display: flex; }
+    @media (prefers-reduced-motion: reduce) { #curtain, #curtain .word, #curtain .bar::after { animation: none; transition: none; } }
+  </style>
+</head>
+<body>
+  <div id="curtain" aria-hidden="true"><div class="word">Omniscience</div><div class="bar"></div></div>
+  {% if sample %}
+  <div class="banner" style="position:fixed;top:0;left:0;right:0">Showing a 100-article sample. Full Wikipedia is still downloading{% if dl %}: {{ dl.done }} of {{ dl.total }} GB ({{ dl.pct }}%), about {{ dl.eta }} left{% endif %}. Omniscience will switch to it automatically when it's done.</div>
+  {% endif %}
+  <div class="hint fade">Drag to walk around · choose a pillar to enter · touch the orb for a wonder</div>
+  <nav class="corner"><a href="/wiki/">Main page</a><a href="/random">Random article</a></nav>
+  <canvas id="scene" aria-label="A temple of four pillars: Science, History, Culture and Geography"></canvas>
+  <svg id="leaders" aria-hidden="true">{% for p in pillars %}<g><path/><circle class="dot" r="2.5"/><circle class="ring" r="4"/></g>{% endfor %}</svg>
+  {% for p in pillars %}<a class="callout" href="/pillar/{{ p.slug }}" data-i="{{ loop.index0 }}"><b>{{ p.name }}</b><i>{% if counts %}{{ "{:,}".format(counts[loop.index0]) }} articles{% else %}{{ p.short }}{% endif %}</i></a>{% endfor %}
+  <header class="masthead fade">
+    <h1>Omniscience</h1>
+    <div class="rule"><i></i><b></b><i></i></div>
+    <p>The whole of Wikipedia · on this computer</p>
+  </header>
+  <div id="fallback">{% for p in pillars %}<a href="/pillar/{{ p.slug }}">{{ p.name }}</a>{% endfor %}</div>
+  <nav class="pillars fade" id="pnav">{% for p in pillars %}<a href="/pillar/{{ p.slug }}" data-i="{{ loop.index0 }}">{{ p.name }}{% if counts %}<small>{{ "{:,}".format(counts[loop.index0]) }} articles</small>{% endif %}</a>{% endfor %}
+    <p id="pcap" aria-live="polite"></p>
+  </nav>
+  <aside id="oracle" aria-live="polite">
+    <div class="year"></div><div class="kick"></div><div class="body"></div>
+    <div class="acts"><a class="read">Read ›</a><a class="again">Another wonder</a></div>
+    <span class="x" role="button" aria-label="Close">×</span>
+  </aside>
+  <div class="hud fade">
+    {% include "_searchbox.html" %}
+  </div>
+  <script>
+    (function () {  // keep everything clear of the download banner, however many lines it wraps to
+      var b = document.querySelector(".banner");
+      function set() { if (b) document.documentElement.style.setProperty("--bh", b.offsetHeight + "px"); }
+      set(); addEventListener("resize", set);
+    })();
+  </script>
+  <script src="/static/search.js"></script>
+  <script>window.OMNI = { pillars: {{ pillars|tojson }}, counts: {{ counts|tojson }} };</script>
+  <script type="module" src="/static/temple.js"></script>
+  <script>setTimeout(function () { var c = document.getElementById("curtain"); if (c) c.remove(); }, 9000);  /* never leave the curtain down */</script>
+</body>
+</html>
